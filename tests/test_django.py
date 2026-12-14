@@ -1005,6 +1005,18 @@ def test_check_avisa_si_ninguna_configuracion_esta_activa(configuracion):
     )
 
 
+def test_check_acepta_configuracion_activa_por_contexto(configuracion, monkeypatch):
+    """Si la app resuelve una configuración activa por tienda, no es E009."""
+    from factec.django import checks, conf
+
+    configuracion.activo = False
+    configuracion.save()
+    monkeypatch.setattr(conf, "hay_configuracion_activa", lambda: True, raising=False)
+
+    problemas = checks.comprobar_configuracion()
+    assert not any(p.id == checks.ID_ACTIVA for p in problemas)
+
+
 def test_emitir_con_objeto_sin_meta_no_falla(configuracion, cliente_falso):
     """Un objeto cualquiera (sin ``_meta``) se emite igual, pero sin vínculo."""
     from datetime import date

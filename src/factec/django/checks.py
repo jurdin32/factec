@@ -128,6 +128,14 @@ def comprobar_configuracion(app_configs: Any = None, **kwargs: Any) -> List[Any]
                 hay_configuraciones = False
 
             if hay_configuraciones:
+                # Otros proyectos (multitienda) pueden resolver la configuración
+                # activa por contexto; si dicen que hay una activa, no es E009.
+                try:
+                    activa_por_contexto = getattr(conf, "hay_configuracion_activa", None)
+                    if callable(activa_por_contexto) and activa_por_contexto():
+                        return problemas
+                except Exception:  # noqa: BLE001
+                    pass
                 if _esquema_desactualizado():
                     problemas.append(
                         Warning(
