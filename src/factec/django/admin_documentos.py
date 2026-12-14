@@ -126,7 +126,12 @@ class ProductoAdmin(AdminConAjustes):
                            "unidad de medida es texto libre: unidad, caja, kg, hora…",
         }),
         ("Precio e impuestos", {
-            "fields": ("precio_unitario", "codigo_porcentaje_iva"),
+            "fields": (
+                "precio_costo", "porcentaje_ganancia", "precio_unitario",
+                "codigo_porcentaje_iva",
+            ),
+            "description": "Si completa el costo y el porcentaje de ganancia, el "
+                           "precio unitario se calcula solo: costo × (1 + % / 100).",
         }),
         ("Detalles adicionales", {
             "fields": ("datos_adicionales",),

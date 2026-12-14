@@ -21,6 +21,7 @@ from .admin_filtros import (
 )
 from .admin_registro import registrar
 from .admin_documentos import *  # noqa: F401,F403  (registra los comprobantes)
+from .admin_compras import *  # noqa: F401,F403  (proveedores y compras)
 from .forms import ConfiguracionEmisorForm
 
 __all__ = [

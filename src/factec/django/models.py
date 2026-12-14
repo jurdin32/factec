@@ -853,3 +853,7 @@ class Secuencial(models.Model):
             fila.save(update_fields=["ultimo", "actualizado"])
             fila.refresh_from_db(fields=["ultimo"])
             return fila.ultimo
+
+# Los proveedores y las facturas de compra comparten app y prefijo de tablas con
+# los comprobantes; se importan aquí para que Django los descubra al cargar la app.
+from .compras import *  # noqa: E402,F401,F403

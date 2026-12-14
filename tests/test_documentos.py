@@ -43,6 +43,9 @@ TABLAS = (
     "sri_fe_retenciondocsustento",
     "sri_fe_retenciondocsustentoimpuesto",
     "sri_fe_retencionimpuesto",
+    "sri_fe_proveedor",
+    "sri_fe_facturacompra",
+    "sri_fe_facturacompradetalle",
 )
 
 
@@ -533,6 +536,10 @@ def admin_cliente(entorno_django):
         "/admin/sri_fe/retencion/add/",
         "/admin/sri_fe/retenciondocsustento/",
         "/admin/sri_fe/guiadestinatario/",
+        "/admin/sri_fe/proveedor/",
+        "/admin/sri_fe/proveedor/add/",
+        "/admin/sri_fe/facturacompra/",
+        "/admin/sri_fe/facturacompra/add/",
     ],
 )
 def test_el_admin_responde(admin_cliente, ruta):
@@ -2386,6 +2393,51 @@ def test_el_producto_se_clasifica_como_producto_o_servicio(documentos):
     assert bien.es_producto is True
     assert bien.unidad_medida == "UNIDAD"                # propuesta
     assert con_unidad.unidad_medida == "hora"            # la escrita manda
+
+
+def test_el_precio_unitario_se_calcula_con_el_costo_y_la_ganancia(documentos):
+    """El precio de venta se forma con el costo y el porcentaje de ganancia."""
+    from factec.django.documentos import Producto
+
+    producto = Producto.objects.create(
+        codigo_principal="RENT1", descripcion="Producto con costo",
+        precio_costo=Decimal("8.00"), porcentaje_ganancia=Decimal("31.25"),
+    )
+
+    assert producto.precio_con_ganancia == Decimal("10.50")
+    assert producto.precio_unitario == Decimal("10.50")
+    assert producto.ganancia_unitaria == Decimal("2.50")
+
+    producto.precio_costo = Decimal("10.00")
+    producto.porcentaje_ganancia = Decimal("20.00")
+    producto.save()
+    producto.refresh_from_db()
+    assert producto.precio_unitario == Decimal("12.00")
+
+
+def test_el_porcentaje_de_ganancia_exige_el_costo(documentos):
+    from django.core.exceptions import ValidationError
+
+    from factec.django.documentos import Producto
+
+    producto = Producto(
+        codigo_principal="RENT2", descripcion="Sin costo",
+        porcentaje_ganancia=Decimal("20"),
+    )
+    with pytest.raises(ValidationError) as error:
+        producto.full_clean()
+    assert "precio_costo" in error.value.message_dict
+
+
+def test_el_admin_muestra_el_costo_y_la_ganancia(admin_cliente, producto):
+    from factec.django import admin_documentos
+
+    respuesta = admin_cliente.get(f"/admin/sri_fe/producto/{producto.pk}/change/")
+    contenido = respuesta.content.decode()
+    assert respuesta.status_code == 200
+    assert 'name="precio_costo"' in contenido
+    assert 'name="porcentaje_ganancia"' in contenido
+    assert "precio_costo" in admin_documentos.ProductoAdmin.fieldsets[2][1]["fields"]
 
 
 def test_los_detalles_adicionales_del_producto_van_a_la_linea(

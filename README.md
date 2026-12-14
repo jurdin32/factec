@@ -120,6 +120,10 @@ generar ninguna** en el proyecto.
 python manage.py createsuperuser
 ```
 
+### Proveedores y facturas de compra
+
+En **Facturación electrónica (SRI) → Compras** se administran los proveedores (`Proveedor`) y las facturas de compra (`FacturaCompra`), con sus líneas y totales. El paquete las integra, si están instaladas, con la contabilidad (`conta_ec.Compra`) y el inventario (`inventario.Movimiento`); al migrar se crean sus tablas.
+
 ### 5. Levante el servidor y entre al admin
 
 ```bash
@@ -182,6 +186,10 @@ validar_fecha_emision(fecha)     # lanza ErrorValidacion si el SRI la rechazarí
 En **Catálogos → Productos o servicios** se elige si lo que se vende es un
 **producto (bien)** o un **servicio**: sirve para filtrar y buscar, y propone la
 unidad de medida si se deja vacía (`UNIDAD` o `SERVICIO`).
+
+El **precio unitario** se puede escribir directamente o calcular desde el
+**precio de costo** y el **porcentaje de ganancia**: costo × (1 + % / 100). Si se
+completan los dos, `precio_unitario` se actualiza solo al guardar.
 
 Los **detalles adicionales** del producto (hasta 3, en formato `NOMBRE=VALOR`
 separados por `;`, como `MARCA=ACME; GARANTIA=12 MESES`) se copian solos en cada

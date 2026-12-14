@@ -7,7 +7,8 @@ de un vistazo:
 
 * **Configuración del SRI** — datos del emisor, certificado, **ajustes** y
   secuenciales: todo lo que se configura, en el mismo sitio.
-* **Catálogos** — clientes, productos y los del transporte (conductores y vehículos).
+* **Catálogos** — clientes, proveedores, productos y los del transporte (conductores y vehículos).
+* **Compras** — las facturas que le emiten los proveedores y sus líneas.
 * **Comprobantes** — los seis documentos del SRI, con sus detalles.
 * **Emisión** — lo que se envió al SRI: clave, estado, autorización y XML.
 
@@ -42,7 +43,12 @@ GRUPOS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
     (
         "sri_fe_catalogos",
         "Catálogos",
-        ("Cliente", "Producto", "Conductor", "Vehiculo"),
+        ("Cliente", "Proveedor", "Producto", "Conductor", "Vehiculo"),
+    ),
+    (
+        "sri_fe_compras",
+        "Compras",
+        ("FacturaCompra", "FacturaCompraDetalle"),
     ),
     (
         "sri_fe_comprobantes",

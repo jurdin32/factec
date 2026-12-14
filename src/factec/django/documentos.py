@@ -24,7 +24,7 @@ from decimal import Decimal
 from typing import Any, ClassVar, Dict, List, Optional, Tuple
 
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
 from ..catalogos import (
@@ -338,6 +338,24 @@ class Producto(models.Model):
             "UNIDAD para un producto y SERVICIO para un servicio."
         ),
     )
+    precio_costo = models.DecimalField(
+        "precio de costo sin IVA", max_digits=18, decimal_places=6,
+        null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text=(
+            "Opcional. Lo que cuesta el producto sin impuestos. Si se completa junto "
+            "al porcentaje de ganancia, el precio unitario se calcula solo."
+        ),
+    )
+    porcentaje_ganancia = models.DecimalField(
+        "porcentaje de ganancia", max_digits=8, decimal_places=2,
+        null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text=(
+            "Opcional. Porcentaje que se suma al precio de costo para obtener el "
+            "precio unitario de venta."
+        ),
+    )
     precio_unitario = models.DecimalField(
         "precio unitario", max_digits=18, decimal_places=6, default=0,
         help_text="Sin impuestos. Se admiten hasta 6 decimales.",
@@ -384,8 +402,47 @@ class Producto(models.Model):
         """Detalles adicionales del producto ya interpretados (``{nombre: valor}``)."""
         return leer_campos_adicionales(self.datos_adicionales)
 
+    # ------------------------------------------------------------- rentabilidad
+
+    @staticmethod
+    def calcular_precio_con_ganancia(
+        precio_costo: Any, porcentaje_ganancia: Any
+    ) -> Decimal:
+        """Precio de venta sin IVA = costo × (1 + porcentaje / 100)."""
+        costo = Decimal(str(precio_costo))
+        porcentaje = Decimal(str(porcentaje_ganancia))
+        return cuantizar(costo * (Decimal("1") + porcentaje / Decimal("100")))
+
+    @property
+    def precio_con_ganancia(self) -> Optional[Decimal]:
+        """Precio de venta sin IVA calculado desde el costo y el porcentaje."""
+        if self.precio_costo is None or self.porcentaje_ganancia is None:
+            return None
+        return self.calcular_precio_con_ganancia(
+            self.precio_costo, self.porcentaje_ganancia
+        )
+
+    @property
+    def ganancia_unitaria(self) -> Optional[Decimal]:
+        """Lo que queda por unidad sin IVA: precio calculado menos costo."""
+        precio = self.precio_con_ganancia
+        if precio is None:
+            return None
+        return cuantizar(precio - self.precio_costo)
+
     def clean(self) -> None:
         super().clean()
+        if self.porcentaje_ganancia is not None:
+            if self.precio_costo is None:
+                raise ValidationError(
+                    {
+                        "precio_costo": (
+                            "Indique el precio de costo sin IVA para aplicar el "
+                            "porcentaje de ganancia."
+                        )
+                    }
+                )
+            self.precio_unitario = self.precio_con_ganancia
         try:
             campos = self.campos_adicionales()
             validar_cantidad(campos, MAXIMO_DATOS_ADICIONALES, "«detallesAdicionales»")
@@ -393,6 +450,9 @@ class Producto(models.Model):
             raise ValidationError({"datos_adicionales": error.messages}) from error
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # El precio de venta se calcula cuando hay costo y porcentaje de ganancia.
+        if self.precio_con_ganancia is not None:
+            self.precio_unitario = self.precio_con_ganancia
         # La unidad de medida se propone según el tipo, y se puede cambiar.
         if not (self.unidad_medida or "").strip():
             self.unidad_medida = UNIDAD_POR_TIPO.get(self.tipo, "UNIDAD")

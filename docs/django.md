@@ -170,12 +170,50 @@ del SRI: `codigo_principal` (25), `codigo_auxiliar` (25), `descripcion` (300),
 `unidad_medida` (50), `cantidad` y `precio_unitario` con 6 decimales, `descuento`
 con 2, `codigo_porcentaje_iva` y `datos_adicionales`.
 
+`Producto` permite calcular el **precio unitario** desde `precio_costo` y
+`porcentaje_ganancia` (costo × (1 + % / 100)); `precio_con_ganancia` y
+`ganancia_unitaria` devuelven el resultado sin impuestos.
+
 `Producto` se clasifica con **`tipo`**: `TipoProducto.PRODUCTO` (un bien) o
 `TipoProducto.SERVICIO`. Es una clasificación de la tienda —el SRI no la distingue
 en la factura— que sirve para filtrar y buscar en el admin, y para proponer la
 unidad de medida (`UNIDAD_POR_TIPO`). Al elegir un producto en la línea, esta
 hereda todo lo que el producto tenga: descripción, códigos, unidad, precio, IVA y
 sus **detalles adicionales** (`Producto.datos_adicionales`).
+
+
+#### Proveedores y facturas de compra
+
+Además de los comprobantes que usted emite, el paquete guarda las **facturas que
+le emiten sus proveedores** (``factec.django.compras``). ``Proveedor`` es un
+``Cliente`` con contacto, estado y notas; ``FacturaCompra`` y
+``FacturaCompraDetalle`` son la cabecera y las líneas, con bases e IVA separados
+igual que en el registro de compras del SRI.
+
+```python
+from factec.django import compras
+
+proveedor = compras.Proveedor.objects.create(
+    razon_social="DISTRIBUIDORA ANDINA CÍA. LTDA.",
+    identificacion="1790012345001", tipo_identificacion="04",
+)
+compra = compras.FacturaCompra.objects.create(
+    proveedor=proveedor, numero="001001000000123", fecha=date(2026, 12, 1),
+)
+compra.detalles.create(
+    descripcion="Caja de doce", cantidad=2, precio_unitario=10,
+    codigo_porcentaje_iva="4",
+)
+compras.sincronizar_factura_compra(compra)   # suma totales e integra
+```
+
+``sincronizar_factura_compra`` recalcula los totales y, **si esas aplicaciones
+están instaladas en el proyecto**, crea la entrada de inventario de los bienes
+del catálogo (``inventario.Movimiento``) y la ``Compra`` de contabilidad
+(``conta_ec.Compra``), contabilizándola cuando hay configuración contable. Si no
+están instaladas, el paquete no falla: solo deja la compra registrada. Al borrar
+la factura se retiran los movimientos y la compra contable que todavía no tenga
+asiento.
 
 #### El transportista y el vehículo de la guía de remisión
 
