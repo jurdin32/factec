@@ -33,24 +33,126 @@ INSTALLED_APPS = [
 python manage.py migrate
 ```
 
-Eso crea las tablas de la app (usa el *label* `sri_fe`):
+#### Qué crea la primera migración
 
-| Tabla | Contenido |
-|---|---|
-| `sri_fe_configuracionemisor` | Datos del contribuyente, archivo `.p12` y su contraseña |
-| `sri_fe_comprobanteemitido` | Cada comprobante con sus XML y el estado ante el SRI |
-| `sri_fe_secuencial` | Contador persistente de secuenciales |
-| `sri_fe_cliente`, `sri_fe_producto` | Catálogos de clientes y productos |
-| `sri_fe_conductor`, `sri_fe_vehiculo` | Catálogos de transportistas/choferes y de vehículos (guía de remisión) |
-| `sri_fe_factura`, `sri_fe_facturadetalle` | Facturas y sus líneas |
-| `sri_fe_liquidacioncompra`, `…detalle` | Liquidaciones de compra |
-| `sri_fe_notacredito`, `sri_fe_notacreditodetalle` | Notas de crédito |
-| `sri_fe_notadebito`, `sri_fe_notadebitomotivo` | Notas de débito y sus motivos |
-| `sri_fe_guiaremision`, `…destinatario`, `…detalle` | Guías de remisión y sus bienes |
-| `sri_fe_retencion`, `…docsustento`, `…impuesto`, `…retencionimpuesto` | Retenciones |
+Al añadir `"factec.django"` a `INSTALLED_APPS` y ejecutar `python manage.py migrate`,
+el paquete aplica sus **18 migraciones** (`0001_initial` a `0018_facturacompra_…`) y
+la app usa el *label* `sri_fe`: todas sus tablas empiezan por `sri_fe_`. **No hay
+que generar migraciones en el proyecto**; las del paquete ya vienen incluidas.
 
-No hay que generar migraciones en el proyecto: vienen dentro del paquete, así que
-`migrate` deja la base de datos lista.
+La única dependencia de datos es `django.contrib.contenttypes` (la migración
+`0002` añade la relación genérica de `ComprobanteEmitido` a `ContentType`). El
+admin y las tareas de Celery son opcionales para migrar.
+
+##### Tablas que se crean (26)
+
+| Tabla | Modelo | Qué guarda |
+|---|---|---|
+| `sri_fe_ajustedelsri` | `AjusteDelSri` | Ajustes de la emisión; al migrar se siembran sus 4 valores de serie (ver más abajo) |
+| `sri_fe_configuracionemisor` | `ConfiguracionEmisor` | Datos del contribuyente, RUC, ambiente, certificado `.p12` y contraseña cifrada |
+| `sri_fe_comprobanteemitido` | `ComprobanteEmitido` | Cada emisión: estado, clave de acceso, XML, respuestas del SRI y carpeta de archivos |
+| `sri_fe_secuencial` | `Secuencial` | Contador atómico de secuenciales por tipo, establecimiento, punto de emisión y ambiente |
+| `sri_fe_cliente` | `Cliente` | Catálogo de receptores, proveedores y sujetos retenidos |
+| `sri_fe_proveedor` | `Proveedor` | Proveedor: tabla hija de `Cliente` con contacto, activo y notas |
+| `sri_fe_producto` | `Producto` | Catálogo de bienes y servicios, con precio de venta, costo y porcentaje de ganancia |
+| `sri_fe_conductor` | `Conductor` | Transportistas/choferes de la guía de remisión |
+| `sri_fe_vehiculo` | `Vehiculo` | Vehículos (placas) de la guía de remisión |
+| `sri_fe_factura` | `Factura` | Facturas emitidas (cabecera) |
+| `sri_fe_facturadetalle` | `FacturaDetalle` | Líneas de las facturas |
+| `sri_fe_liquidacioncompra` | `LiquidacionCompra` | Liquidaciones de compra emitidas |
+| `sri_fe_liquidacioncompradetalle` | `LiquidacionCompraDetalle` | Líneas de las liquidaciones de compra |
+| `sri_fe_facturacompra` | `FacturaCompra` | Facturas de compra recibidas de proveedores (cabecera y totales) |
+| `sri_fe_facturacompradetalle` | `FacturaCompraDetalle` | Líneas de las facturas de compra |
+| `sri_fe_notacredito` | `NotaCredito` | Notas de crédito emitidas |
+| `sri_fe_notacreditodetalle` | `NotaCreditoDetalle` | Líneas de las notas de crédito |
+| `sri_fe_notadebito` | `NotaDebito` | Notas de débito emitidas |
+| `sri_fe_notadebitomotivo` | `NotaDebitoMotivo` | Motivos (razón y valor) de las notas de débito |
+| `sri_fe_guiaremision` | `GuiaRemision` | Guías de remisión |
+| `sri_fe_guiadestinatario` | `GuiaDestinatario` | Destinatarios de las guías de remisión |
+| `sri_fe_guiadetalle` | `GuiaDetalle` | Bienes transportados en cada guía |
+| `sri_fe_retencion` | `Retencion` | Comprobantes de retención emitidos |
+| `sri_fe_retenciondocsustento` | `RetencionDocSustento` | Documentos sustento de una retención |
+| `sri_fe_retenciondocsustentoimpuesto` | `RetencionDocSustentoImpuesto` | Impuestos del documento sustento |
+| `sri_fe_retencionimpuesto` | `RetencionImpuesto` | Retenciones aplicadas (renta, IVA o ISD) |
+
+Notas sobre las tablas:
+
+- `sri_fe_proveedor` es una herencia de tabla por clase (MTI) de `Cliente`: solo
+  tiene `cliente_ptr_id`, `contacto`, `activo` y `notas`; los datos de
+  identificación viven en `sri_fe_cliente` y se comparten con ella.
+- `sri_fe_comprobanteemitido` tiene una relación genérica (`content_type`,
+  `object_id`) con el documento de origen (`Factura`, `NotaCredito`, etc.), además
+  de la FK opcional a `ConfiguracionEmisor` (`SET_NULL`).
+- En `sri_fe_facturacompra`, `proveedor` es `PROTECT`; en
+  `sri_fe_facturacompradetalle`, `factura` es `CASCADE` y `producto` es `SET_NULL`.
+- `sri_fe_secuencial` no crea filas al migrar: la fila de cada serie nace cuando se
+  reserva el primer secuencial de ese tipo.
+
+##### Restricciones e índices que crea
+
+Además de los índices automáticos de claves primarias, foráneas y campos únicos:
+
+| Objeto | Tipo | Define |
+|---|---|---|
+| `sri_fe_emisor_ruc_serie_ambiente` | restricción única | `ConfiguracionEmisor` único por `(ruc, estab, pto_emi, ambiente)` |
+| `sri_fe_secuencial_unico` | restricción única | `Secuencial` único por `(tipo_comprobante, estab, pto_emi, ambiente)` |
+| `sri_fe_facturacompra_unica` | restricción única | `FacturaCompra` única por `(proveedor, tipo_comprobante, numero)` |
+| `sri_fe_estado_creado` | índice | `ComprobanteEmitido (estado, -creado)` |
+| `sri_fe_tipo_secuencial` | índice | `ComprobanteEmitido (tipo_comprobante, secuencial)` |
+| `sri_fe_documento` | índice | `ComprobanteEmitido (content_type, object_id)` |
+| `sri_fe_compra_fecha` | índice | `FacturaCompra (fecha)` |
+
+Campos únicos declarados en el modelo: `ComprobanteEmitido.clave_acceso`,
+`Producto.codigo_principal`, `Vehiculo.placa` y `AjusteDelSri.clave`.
+
+##### Datos que se siembran al migrar
+
+La primera migración **sí crea datos**: la señal `post_migrate`
+(`sri_fe_sembrar_ajustes`) ejecuta `factec.django.ajustes.sembrar()` y deja estas
+cuatro filas en `sri_fe_ajustedelsri`:
+
+| Clave | Valor inicial | Tipo | Grupo | Orden | Editable |
+|---|---|---|---|---|---|
+| `sri_ambiente` | `pruebas` | texto | Emisión | 1 | sí |
+| `sri_guardar_xml` | `si` | booleano | Emisión | 2 | sí |
+| `sri_guardar_archivos` | `si` | booleano | Emisión | 3 | sí |
+| `sri_clave_cifrado` | `""` (vacío) | texto | Seguridad | 9 | no |
+
+En migraciones posteriores la señal vuelve a ejecutarse: crea los ajustes nuevos
+que falten y refresca el tipo, grupo, descripción, orden y `editable` de los
+existentes, pero **nunca pisa el valor** que se haya cambiado desde el admin.
+
+La migración de datos `0010_tipo_y_detalles_adicionales_del_producto` solo trabaja
+sobre productos que ya existieran antes de esa versión (los clasifica como bien o
+servicio y completa su unidad de medida); en una instalación nueva no hay productos
+y no crea ninguna fila.
+
+##### Lo que no crea la migración
+
+- No crea ningún `ConfiguracionEmisor`, `Cliente`, `Proveedor`, `Producto`,
+  comprobante, `FacturaCompra` ni `Secuencial`: esas tablas quedan vacías.
+- No crea usuarios, grupos, roles ni permisos de la aplicación. Django sí crea los
+  permisos estándar `add`/`change`/`delete`/`view` de cada modelo si
+  `django.contrib.auth` está instalado, y `django_content_type` registra los
+  modelos.
+- No guarda los catálogos del SRI (tipos de identificación, tarifas de IVA, formas
+  de pago, etc.) en la base: son constantes de `factec.catalogos`.
+- No crea archivos en `MEDIA_ROOT` (ni certificados ni XML): el `.p12` se guarda
+  cuando se sube y los XML/carpetas cuando se emite un comprobante.
+
+##### Admin
+
+Si el proyecto tiene `django.contrib.admin`, al añadir la app se registran
+automáticamente los 26 modelos (respetando el admin que el proyecto haya definido
+para alguno) y el índice de **Facturación electrónica (SRI)** los reparte en:
+
+- **Configuración del SRI**: configuraciones del emisor, ajustes y secuenciales.
+- **Catálogos**: clientes, proveedores, productos, conductores y vehículos.
+- **Compras**: facturas de compra y sus líneas.
+- **Comprobantes**: factura, notas de crédito y débito, liquidación de compra, guía
+  de remisión y retención, con sus documentos y motivos.
+- **Líneas y detalles**: líneas de cada comprobante e impuestos de retención.
+- **Emisión**: comprobantes emitidos, con su estado y XML.
 
 #### El ambiente: «pruebas» o «producción»
 

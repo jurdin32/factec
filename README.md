@@ -110,9 +110,16 @@ TIME_ZONE = "America/Guayaquil"
 python manage.py migrate
 ```
 
-Crea las tablas `sri_fe_*` (configuración del emisor, clientes, productos y los
-seis comprobantes). Las migraciones vienen dentro del paquete: **no hay que
-generar ninguna** en el proyecto.
+Crea las **26 tablas** `sri_fe_*` del paquete (configuración del emisor, catálogos,
+proveedores, facturas de compra, seis comprobantes con sus líneas, secuenciales,
+comprobantes emitidos y ajustes). También siembra los **4 ajustes de serie** de
+`sri_fe_ajustedelsri` (`sri_ambiente`, `sri_guardar_xml`, `sri_guardar_archivos` y
+`sri_clave_cifrado`); no crea clientes, productos ni emisor, y no guarda catálogos
+del SRI en la base. Las migraciones vienen dentro del paquete: **no hay que generar
+ninguna** en el proyecto.
+
+El detalle completo de tablas, restricciones, índices, datos sembrados y lo que
+queda vacío está en [docs/django.md → Qué crea la primera migración](docs/django.md#qué-crea-la-primera-migración).
 
 ### 4. Cree su usuario del admin
 
