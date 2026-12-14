@@ -177,6 +177,30 @@ def test_formulario_rellena_los_datos_del_sri(limpiar_tablas, clave_cifrado,
     assert instancia.obligado_contabilidad is False
 
 
+def test_formulario_rellena_nombre_comercial_y_direccion_matriz(
+    limpiar_tablas, clave_cifrado, certificado_p12, monkeypatch
+):
+    from factec.sri.consulta_ruc import DatosRuc
+
+    _parchear_sri(
+        monkeypatch,
+        respuesta=DatosRuc(
+            ruc=RUC, razon_social="URDIN GONZALEZ JOHNNY EDGAR", estado="ACTIVO",
+            regimen="RIMPE", categoria="NEGOCIO POPULAR",
+            nombre_comercial="DIZOF", dir_matriz="PANAMERICANA Y CARCHI",
+            encontrado=True,
+        ),
+    )
+    formulario = _formulario(
+        certificado_p12, ruc=RUC, razon_social="", nombre_comercial="",
+        dir_matriz="", consultar_sri=True,
+    )
+    assert formulario.is_valid(), dict(formulario.errors)
+    instancia = formulario.save()
+    assert instancia.nombre_comercial == "DIZOF"
+    assert instancia.dir_matriz == "PANAMERICANA Y CARCHI"
+
+
 def test_formulario_respeta_lo_escrito_al_consultar(limpiar_tablas, clave_cifrado,
                                                     certificado_p12, monkeypatch):
     _parchear_sri(monkeypatch)
@@ -600,7 +624,8 @@ class TestFaltantes:
         )
         faltan = sri_datos.faltantes_manuales(configuracion)
         assert "dir_matriz" not in faltan
-        assert "nombre_comercial" in faltan
+        assert "nombre_comercial" not in faltan
+        assert "dir_establecimiento" in faltan
         assert "certificado" in faltan
 
 # --------------------------------------------------------------- admin

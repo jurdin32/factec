@@ -464,13 +464,12 @@ contribuyente se consultan automáticamente en el SRI**.
 
 | Lo trae el SRI | Lo completa usted |
 |---|---|
-| Razón social | Nombre comercial |
-| Régimen (`RIMPE`, `GENERAL`…) | Dirección de la matriz |
-| Categoría (`NEGOCIO POPULAR`…) | Dirección del establecimiento |
-| Obligado a llevar contabilidad | Establecimiento y punto de emisión |
-| Si es contribuyente especial / agente de retención | El **n.º de resolución** de esos dos (el SRI solo dice si lo es) |
-|  | Ambiente (pruebas/producción) |
-|  | El archivo **`.p12`** y su **contraseña** |
+| Razón social | Dirección del establecimiento (si es otra) |
+| Nombre comercial (del establecimiento matriz) | Establecimiento y punto de emisión |
+| Dirección de la matriz | El **n.º de resolución** de contribuyente especial / agente de retención (el SRI solo dice si lo es) |
+| Régimen (`RIMPE`, `GENERAL`…) | Ambiente (pruebas/producción) |
+| Categoría (`NEGOCIO POPULAR`…) | El archivo **`.p12`** y su **contraseña** |
+| Obligado a llevar contabilidad |  |
 
 La consulta no pisa lo que usted escriba: solo rellena los campos vacíos. Hay una
 casilla **«Consultar los datos del RUC en el SRI al guardar»** para desactivarla
@@ -481,9 +480,10 @@ configuraciones de una vez.
 Si el SRI no responde, el formulario **avisa pero no bloquea** el guardado,
 siempre que los datos ya estén informados.
 
-> El SRI **no publica direcciones**: `dir_matriz` y `dir_establecimiento` hay que
-> escribirlas. Es texto libre en el esquema y no impide que el comprobante se
-> acepte, pero forma parte del documento.
+> El SRI publica el nombre de fantasía y la dirección del establecimiento
+> matriz en el servicio de establecimientos del catastro; `factec` lo consulta
+> junto con el RUC. `dir_establecimiento` solo hace falta si se emite desde otro
+> establecimiento.
 
 Al guardar el certificado, el formulario lo abre para comprobar que la contraseña
 es correcta, que está vigente y que **su RUC coincide con el del emisor** (el SRI

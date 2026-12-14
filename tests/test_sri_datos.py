@@ -43,6 +43,16 @@ class TestMapeo:
             "obligado_contabilidad": False,
         }
 
+    def test_mapea_nombre_comercial_y_direccion_matriz(self):
+        campos = sri_datos.mapear_datos(
+            _datos(
+                nombre_comercial="DIZOF",
+                dir_matriz="PANAMERICANA Y CARCHI",
+            )
+        )
+        assert campos["nombre_comercial"] == "DIZOF"
+        assert campos["dir_matriz"] == "PANAMERICANA Y CARCHI"
+
     def test_los_campos_manuales_no_se_mapean(self):
         campos = sri_datos.mapear_datos(_datos())
         for campo in sri_datos.CAMPOS_MANUALES:

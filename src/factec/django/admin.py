@@ -247,12 +247,14 @@ class ConfiguracionEmisorAdmin(AdminConAjustes):
         faltan = sri_datos.faltantes_manuales(obj)
         campos_manuales_obligatorios = [
             campo for campo in faltan
-            if campo in ("dir_matriz", "estab", "pto_emi", "ambiente")
+            if campo in ("estab", "pto_emi", "ambiente")
         ]
+        if not (obj.dir_matriz or "").strip():
+            campos_manuales_obligatorios.insert(0, "dir_matriz")
         if campos_manuales_obligatorios:
             self.message_user(
                 request,
-                "Quedan campos por completar (no constan en el SRI): "
+                "Quedan campos por completar: "
                 + ", ".join(campos_manuales_obligatorios),
                 level=messages.WARNING,
             )

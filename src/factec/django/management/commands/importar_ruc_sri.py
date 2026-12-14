@@ -4,9 +4,10 @@ Disponible en cualquier proyecto que tenga la app instalada::
 
     python manage.py importar_ruc_sri --ruc 0703886697001
 
-Solo hay que aportar lo que **no** publica el SRI: el nombre comercial, las
-direcciones, el establecimiento y el ambiente. La firma electrónica (``.p12`` y
-su contraseña) se carga después en el admin, por seguridad.
+Solo hay que aportar lo que **no** publica el SRI: la dirección del
+establecimiento (si es otra), el establecimiento, el punto de emisión y el
+ambiente. La firma electrónica (``.p12`` y su contraseña) se carga después en el
+admin, por seguridad.
 """
 
 from __future__ import annotations
@@ -27,10 +28,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--ruc", required=True, help="RUC de 13 dígitos del emisor.")
         parser.add_argument("--dir-matriz", dest="dir_matriz", default="",
-                            help="Dirección de la matriz (el SRI no la publica).")
+                            help="Dirección de la matriz (normalmente la trae el SRI).")
         parser.add_argument("--dir-establecimiento", dest="dir_establecimiento", default="",
                             help="Dirección del establecimiento (si es distinta).")
-        parser.add_argument("--nombre-comercial", dest="nombre_comercial", default="")
+        parser.add_argument("--nombre-comercial", dest="nombre_comercial", default="",
+                            help="Nombre comercial (normalmente lo trae el SRI).")
         parser.add_argument("--estab", default="001", help="Establecimiento (3 dígitos).")
         parser.add_argument("--pto-emi", dest="pto_emi", default="001",
                             help="Punto de emisión (3 dígitos).")
@@ -96,12 +98,13 @@ class Command(BaseCommand):
         )
 
         faltan = sri_datos.faltantes_manuales(configuracion)
-        obligatorios = [c for c in faltan if c in ("dir_matriz", "estab", "pto_emi")]
+        obligatorios = [c for c in faltan if c in ("estab", "pto_emi")]
+        if not (configuracion.dir_matriz or "").strip():
+            obligatorios.insert(0, "dir_matriz")
         if obligatorios:
             self.stdout.write(
                 self.style.WARNING(
-                    "  No constan en el SRI, complete en el admin: "
-                    + ", ".join(obligatorios)
+                    "  Faltan por completar en el admin: " + ", ".join(obligatorios)
                 )
             )
 
@@ -116,6 +119,8 @@ class Command(BaseCommand):
         filas: List[tuple] = [
             ("RUC", datos.ruc),
             ("Razón social", datos.razon_social),
+            ("Nombre comercial", datos.nombre_comercial or "—"),
+            ("Dirección de la matriz", datos.dir_matriz or "—"),
             ("Estado", datos.estado),
             ("Tipo", datos.tipo_contribuyente),
             ("Régimen", datos.regimen),
@@ -130,6 +135,3 @@ class Command(BaseCommand):
             self.stdout.write(f"  {etiqueta:32}: {valor}")
         if datos.es_rimpe:
             self.stdout.write(f"  {'contribuyenteRimpe':32}: {datos.regimen_rimpe_texto}")
-        self.stdout.write(
-            f"  {'(el SRI no publica direcciones)':32}: indique --dir-matriz"
-        )

@@ -15,9 +15,9 @@ Campo                        Origen
 ``contribuyente_especial``   El SRI dice *si lo es*, pero **no publica el número
                              de resolución**, que es lo que va en el XML
 ``agente_retencion``         Igual: el SRI dice si lo es, no el n.º
-``nombre_comercial``         Manual (no consta en el catastro)
-``dir_matriz``               Manual: el SRI no publica direcciones
-``dir_establecimiento``      Manual
+``nombre_comercial``         SRI (nombre de fantasía del establecimiento matriz)
+``dir_matriz``               SRI (dirección del establecimiento matriz)
+``dir_establecimiento``      Manual: solo si se emite desde otro establecimiento
 ``estab`` / ``pto_emi``      Manual: dependen de los establecimientos registrados
 ``ambiente``                 Manual
 ``certificado`` / clave      Manual: la firma electrónica
@@ -36,6 +36,8 @@ from ..sri.consulta_ruc import DatosRuc
 __all__ = [
     "CAMPOS_AUTOMATICOS",
     "CAMPOS_AUTOMATICOS_TEXTO",
+    "CAMPOS_AUTOMATICOS_OBLIGATORIOS",
+    "CAMPOS_DEL_ESTABLECIMIENTO",
     "CAMPOS_INFORMADOS",
     "CAMPOS_MANUALES",
     "ResultadoConsulta",
@@ -53,9 +55,22 @@ CAMPOS_AUTOMATICOS_TEXTO: Tuple[str, ...] = (
     "categoria",
 )
 
+#: Datos que el SRI publica en el servicio de establecimientos (no en el del RUC).
+CAMPOS_DEL_ESTABLECIMIENTO: Tuple[str, ...] = (
+    "nombre_comercial",
+    "dir_matriz",
+)
+
+#: Texto que debe estar informado aunque el SRI no responda.
+CAMPOS_AUTOMATICOS_OBLIGATORIOS: Tuple[str, ...] = CAMPOS_AUTOMATICOS_TEXTO + (
+    "dir_matriz",
+)
+
 #: Campos que se rellenan solos con lo que publica el SRI.
-CAMPOS_AUTOMATICOS: Tuple[str, ...] = CAMPOS_AUTOMATICOS_TEXTO + (
-    "obligado_contabilidad",
+CAMPOS_AUTOMATICOS: Tuple[str, ...] = (
+    CAMPOS_AUTOMATICOS_TEXTO
+    + CAMPOS_DEL_ESTABLECIMIENTO
+    + ("obligado_contabilidad",)
 )
 
 #: Campos de los que el SRI solo dice SI/NO: hay que aportar el número.
@@ -66,8 +81,6 @@ CAMPOS_INFORMADOS: Tuple[str, ...] = (
 
 #: Campos que no constan en el catastro del SRI y debe indicar el usuario.
 CAMPOS_MANUALES: Tuple[str, ...] = (
-    "nombre_comercial",
-    "dir_matriz",
     "dir_establecimiento",
     "estab",
     "pto_emi",
@@ -92,12 +105,17 @@ class ResultadoConsulta:
 
 def mapear_datos(datos: DatosRuc) -> Dict[str, Any]:
     """Convierte los datos del SRI en valores de la configuración del emisor."""
-    return {
+    campos: Dict[str, Any] = {
         "razon_social": datos.razon_social,
         "regimen": datos.regimen or "",
         "categoria": datos.categoria or "",
         "obligado_contabilidad": datos.obligado_contabilidad,
     }
+    if datos.nombre_comercial:
+        campos["nombre_comercial"] = datos.nombre_comercial
+    if datos.dir_matriz:
+        campos["dir_matriz"] = datos.dir_matriz
+    return campos
 
 
 def avisos_de_datos(datos: DatosRuc) -> List[str]:

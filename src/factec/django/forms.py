@@ -25,9 +25,10 @@ class ConfiguracionEmisorForm(forms.ModelForm):
     """Alta y edición de la configuración del emisor.
 
     Al escribir el RUC se consulta el catastro del SRI y se rellenan solos la
-    razón social, el régimen, la categoría y la obligación de llevar
-    contabilidad. Solo hay que aportar lo que **no** consta en el servicio: el
-    nombre comercial, las direcciones, el establecimiento y el certificado.
+    razón social, el nombre comercial, la dirección de la matriz, el régimen, la
+    categoría y la obligación de llevar contabilidad. Solo hay que aportar lo
+    que **no** consta en el servicio: la dirección del establecimiento (si es
+    otra), el establecimiento, el punto de emisión y el certificado.
     """
 
     clave_certificado = forms.CharField(
@@ -44,8 +45,9 @@ class ConfiguracionEmisorForm(forms.ModelForm):
         required=False,
         initial=True,
         help_text=(
-            "Rellena razón social, régimen, categoría y obligado a llevar "
-            "contabilidad con lo que publica el SRI."
+            "Rellena razón social, nombre comercial, dirección de la matriz, "
+            "régimen, categoría y obligado a llevar contabilidad con lo que "
+            "publica el SRI."
         ),
     )
 
@@ -156,7 +158,7 @@ class ConfiguracionEmisorForm(forms.ModelForm):
             # Sin consulta al SRI, esos datos hay que escribirlos a mano.
             # Solo se comprueban los de texto: ``obligado_contabilidad`` es
             # booleano y "False" es un valor válido, no un dato que falte.
-            for campo in sri_datos.CAMPOS_AUTOMATICOS_TEXTO:
+            for campo in sri_datos.CAMPOS_AUTOMATICOS_OBLIGATORIOS:
                 if not (datos.get(campo) or "").strip() and not getattr(
                     self.instance, campo, None
                 ):
@@ -174,7 +176,7 @@ class ConfiguracionEmisorForm(forms.ModelForm):
         mensaje = self._error_sri or "No se pudo consultar el SRI."
         faltan = [
             campo
-            for campo in sri_datos.CAMPOS_AUTOMATICOS_TEXTO
+            for campo in sri_datos.CAMPOS_AUTOMATICOS_OBLIGATORIOS
             if not (self.cleaned_data.get(campo) or "").strip()
             and not getattr(self.instance, campo, None)
         ]

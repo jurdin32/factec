@@ -123,7 +123,7 @@ def _version_instalada() -> str:
 
         return version("factec")
     except (PackageNotFoundError, ValueError):  # pragma: no cover - sin instalar
-        return "1.12.5"
+        return "1.12.6"
 
 
 __version__ = _version_instalada()

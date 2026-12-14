@@ -12,13 +12,20 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import requests
 
 from ..excepciones import ErrorSRI
 
-__all__ = ["DatosRuc", "consultar_ruc", "existe_ruc", "URL_CATASTRO", "URL_EXISTE"]
+__all__ = [
+    "DatosRuc",
+    "consultar_ruc",
+    "existe_ruc",
+    "URL_CATASTRO",
+    "URL_EXISTE",
+    "URL_ESTABLECIMIENTOS",
+]
 
 URL_CATASTRO = (
     "https://srienlinea.sri.gob.ec/sri-catastro-sujeto-servicio-internet/rest/"
@@ -27,6 +34,10 @@ URL_CATASTRO = (
 URL_EXISTE = (
     "https://srienlinea.sri.gob.ec/sri-catastro-sujeto-servicio-internet/rest/"
     "ConsolidadoContribuyente/existePorNumeroRuc"
+)
+URL_ESTABLECIMIENTOS = (
+    "https://srienlinea.sri.gob.ec/sri-catastro-sujeto-servicio-internet/rest/"
+    "Establecimiento/consultarPorNumeroRuc"
 )
 
 _USER_AGENT = (
@@ -70,6 +81,8 @@ class DatosRuc:
     contribuyente_especial: bool = False
     contribuyente_fantasma: bool = False
     transacciones_inexistentes: bool = False
+    nombre_comercial: str = ""
+    dir_matriz: str = ""
     motivo_cancelacion: str = ""
     fecha_inicio_actividades: str = ""
     fecha_cese: str = ""
@@ -77,6 +90,7 @@ class DatosRuc:
     fecha_actualizacion: str = ""
     encontrado: bool = False
     crudo: Dict[str, Any] = field(default_factory=dict)
+    establecimientos: List[Dict[str, Any]] = field(default_factory=list)
 
     @property
     def activo(self) -> bool:
@@ -114,6 +128,39 @@ class DatosRuc:
         return config
 
 
+def _consultar_establecimientos(
+    sesion: Any, numero: str, timeout: float
+) -> List[Dict[str, Any]]:
+    """Trae los establecimientos del RUC; si el servicio falla, no rompe la consulta.
+
+    El catastro del contribuyente no publica el nombre de fantasía ni la
+    dirección; esos datos están en el servicio de establecimientos.
+    """
+    try:
+        respuesta = sesion.get(
+            URL_ESTABLECIMIENTOS,
+            params={"numeroRuc": numero},
+            timeout=timeout,
+        )
+        respuesta.raise_for_status()
+        datos = respuesta.json()
+    except (requests.RequestException, ValueError):
+        return []
+    if not isinstance(datos, list):
+        return []
+    return [item for item in datos if isinstance(item, dict)]
+
+
+def _establecimiento_matriz(establecimientos: List[Dict[str, Any]]) -> Dict[str, Any]:
+    for establecimiento in establecimientos:
+        if str(establecimiento.get("matriz") or "").strip().upper() == "SI":
+            return establecimiento
+    for establecimiento in establecimientos:
+        if str(establecimiento.get("tipoEstablecimiento") or "").strip().upper() == "MAT":
+            return establecimiento
+    return {}
+
+
 def consultar_ruc(
     ruc: Any,
     *,
@@ -144,6 +191,8 @@ def consultar_ruc(
 
     crudo = contribuyentes[0]
     fechas = crudo.get("informacionFechasContribuyente") or {}
+    establecimientos = _consultar_establecimientos(sesion, numero, timeout)
+    matriz = _establecimiento_matriz(establecimientos)
     return DatosRuc(
         ruc=str(crudo.get("numeroRuc") or numero),
         razon_social=str(crudo.get("razonSocial") or ""),
@@ -157,6 +206,8 @@ def consultar_ruc(
         contribuyente_especial=_si_no(crudo.get("contribuyenteEspecial")),
         contribuyente_fantasma=_si_no(crudo.get("contribuyenteFantasma")),
         transacciones_inexistentes=_si_no(crudo.get("transaccionesInexistente")),
+        nombre_comercial=str(matriz.get("nombreFantasiaComercial") or "").strip(),
+        dir_matriz=str(matriz.get("direccionCompleta") or "").strip(),
         motivo_cancelacion=str(crudo.get("motivoCancelacionSuspension") or ""),
         fecha_inicio_actividades=_fecha(fechas.get("fechaInicioActividades")),
         fecha_cese=_fecha(fechas.get("fechaCese")),
@@ -164,6 +215,7 @@ def consultar_ruc(
         fecha_actualizacion=_fecha(fechas.get("fechaActualizacion")),
         encontrado=True,
         crudo=crudo,
+        establecimientos=establecimientos,
     )
 
 

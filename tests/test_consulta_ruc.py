@@ -8,7 +8,11 @@ import pytest
 
 from factec.excepciones import ErrorSRI
 from factec.sri import consultar_ruc, existe_ruc
-from factec.sri.consulta_ruc import URL_CATASTRO, URL_EXISTE
+from factec.sri.consulta_ruc import (
+    URL_CATASTRO,
+    URL_ESTABLECIMIENTOS,
+    URL_EXISTE,
+)
 
 RESPUESTA = {
     "contribuyentes": [
@@ -55,17 +59,37 @@ class RespuestaFalsa:
             raise requests.HTTPError(f"{self.status_code}")
 
 
+ESTABLECIMIENTOS = [
+    {
+        "nombreFantasiaComercial": "DIZOF",
+        "tipoEstablecimiento": "MAT",
+        "direccionCompleta": "PANAMERICANA Y CARCHI",
+        "estado": "ABIERTO",
+        "numeroEstablecimiento": "001",
+        "matriz": "SI",
+    }
+]
+
+
 class SesionFalsa:
-    def __init__(self, respuesta: RespuestaFalsa, error: Exception | None = None):
+    def __init__(
+        self,
+        respuesta: RespuestaFalsa,
+        error: Exception | None = None,
+        establecimientos: Any = None,
+    ):
         self.headers: Dict[str, str] = {}
         self.respuesta = respuesta
         self.error = error
+        self.establecimientos = establecimientos
         self.peticiones: List[Dict[str, Any]] = []
 
     def get(self, url, params=None, timeout=None):
         self.peticiones.append({"url": url, "params": params, "timeout": timeout})
         if self.error:
             raise self.error
+        if url == URL_ESTABLECIMIENTOS and self.establecimientos is not None:
+            return self.establecimientos
         return self.respuesta
 
     @property
@@ -74,12 +98,17 @@ class SesionFalsa:
 
 
 def test_parsea_la_respuesta_del_sri():
-    sesion = SesionFalsa(RespuestaFalsa(RESPUESTA))
+    sesion = SesionFalsa(
+        RespuestaFalsa(RESPUESTA),
+        establecimientos=RespuestaFalsa(ESTABLECIMIENTOS),
+    )
     datos = consultar_ruc("0703886697001", session=sesion)
 
     assert datos.encontrado is True
     assert datos.ruc == "0703886697001"
     assert datos.razon_social == "URDIN GONZALEZ JOHNNY EDGAR"
+    assert datos.nombre_comercial == "DIZOF"
+    assert datos.dir_matriz == "PANAMERICANA Y CARCHI"
     assert datos.activo is True
     assert datos.tipo_contribuyente == "PERSONA NATURAL"
     assert datos.es_rimpe is True
@@ -90,6 +119,42 @@ def test_parsea_la_respuesta_del_sri():
     assert datos.fecha_inicio_actividades == "2015-04-15"
     assert datos.fecha_actualizacion == "2026-07-21"
     assert datos.crudo["numeroRuc"] == "0703886697001"
+    assert sesion.peticiones[1] == {
+        "url": URL_ESTABLECIMIENTOS,
+        "params": {"numeroRuc": "0703886697001"},
+        "timeout": 20.0,
+    }
+
+
+def test_elige_la_matriz_entre_los_establecimientos():
+    establecimientos = [
+        {
+            "nombreFantasiaComercial": "SUCURSAL",
+            "tipoEstablecimiento": "SUC",
+            "direccionCompleta": "OTRA DIRECCION",
+            "matriz": "NO",
+        },
+        ESTABLECIMIENTOS[0],
+    ]
+    sesion = SesionFalsa(
+        RespuestaFalsa(RESPUESTA),
+        establecimientos=RespuestaFalsa(establecimientos),
+    )
+    datos = consultar_ruc("0703886697001", session=sesion)
+    assert datos.nombre_comercial == "DIZOF"
+    assert datos.dir_matriz == "PANAMERICANA Y CARCHI"
+
+
+def test_si_falla_el_servicio_de_establecimientos_no_se_pierde_el_ruc():
+    sesion = SesionFalsa(
+        RespuestaFalsa(RESPUESTA),
+        establecimientos=RespuestaFalsa({}, status_code=500),
+    )
+    datos = consultar_ruc("0703886697001", session=sesion)
+    assert datos.encontrado is True
+    assert datos.razon_social == "URDIN GONZALEZ JOHNNY EDGAR"
+    assert datos.nombre_comercial == ""
+    assert datos.dir_matriz == ""
 
 
 def test_usa_las_cabeceras_de_navegador():
