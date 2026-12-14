@@ -112,17 +112,32 @@ def obtener(nombre: str, por_defecto: Any = None) -> Any:
 
 
 def clave_cifrado() -> str:
-    """Clave Fernet con la que se cifra la contraseña del certificado."""
+    """Clave Fernet con la que se cifra la contraseña del certificado.
+
+    Si todavía no hay una guardada, se genera y se guarda en el ajuste
+    ``sri_clave_cifrado``: así una instalación nueva puede cargar el
+    certificado sin tener que ejecutar nada a mano.
+    """
     clave = obtener("CLAVE_CIFRADO")
-    if not clave:
+    if clave:
+        return str(clave)
+
+    try:
+        from .ajustes import poner
+        from .crypto import generar_clave
+
+        nueva = generar_clave()
+        poner("sri_clave_cifrado", nueva)
+        limpiar_cache()
+        return nueva
+    except Exception as exc:  # noqa: BLE001 - sin base o sin permisos
         raise ImproperlyConfigured(
             "Falta la clave de cifrado de secretos. Genérela con:\n"
             '  python -c "from factec.django.crypto '
             'import generar_clave; print(generar_clave())"\n'
             "y defínala en el ajuste sri_clave_cifrado (o en "
             "FACTURACION_ELECTRONICA['CLAVE_CIFRADO'])."
-        )
-    return str(clave)
+        ) from exc
 
 
 # ------------------------------------------------------------- base de datos

@@ -97,6 +97,16 @@ def test_certificado_se_puede_usar(configuracion):
     assert configuracion.ruc_del_certificado() == RUC
 
 
+def test_la_clave_de_cifrado_se_genera_si_falta(limpiar_tablas):
+    from factec.django import ajustes, conf
+
+    ajustes.poner("sri_clave_cifrado", "")
+    conf.limpiar_cache()
+    clave = conf.clave_cifrado()
+    assert clave
+    assert ajustes.valor("sri_clave_cifrado") == clave
+
+
 def test_formulario_rechaza_contraseña_incorrecta(limpiar_tablas, clave_cifrado, certificado_p12):
     formulario = _formulario(certificado_p12, clave_certificado="incorrecta")
     assert not formulario.is_valid()

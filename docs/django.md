@@ -489,15 +489,16 @@ Al guardar el certificado, el formulario lo abre para comprobar que la contrase�
 es correcta, que está vigente y que **su RUC coincide con el del emisor** (el SRI
 rechaza los comprobantes firmados por otro contribuyente).
 
-La contraseña **nunca se guarda en claro**: se cifra con Fernet. Hace falta una
-clave de cifrado:
+La contraseña **nunca se guarda en claro**: se cifra con Fernet. La primera vez
+que se necesita, el paquete genera una clave nueva y la guarda como ajuste
+(`sri_clave_cifrado`), que no se enseña ni se edita desde el admin: no hay
+archivos `.env` ni variables de entorno.
+
+Si prefiere fijarla usted, puede generarla con:
 
 ```bash
 python -c "from factec.django.crypto import generar_clave; print(generar_clave())"
 ```
-
-Se guarda como ajuste del paquete (`sri_clave_cifrado`), que no se enseña ni se
-edita desde el admin: no hay archivos `.env` ni variables de entorno.
 
 > Si la clave de cifrado cambia, las contraseñas guardadas dejan de poder
 > descifrarse: hay que volver a escribirlas en el admin.
