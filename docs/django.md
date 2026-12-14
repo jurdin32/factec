@@ -36,7 +36,7 @@ python manage.py migrate
 #### Qué crea la primera migración
 
 Al añadir `"factec.django"` a `INSTALLED_APPS` y ejecutar `python manage.py migrate`,
-el paquete aplica sus **18 migraciones** (`0001_initial` a `0018_facturacompra_…`) y
+el paquete aplica sus **19 migraciones** (`0001_initial` a `0019_alter_producto_codigo_principal`) y
 la app usa el *label* `sri_fe`: todas sus tablas empiezan por `sri_fe_`. **No hay
 que generar migraciones en el proyecto**; las del paquete ya vienen incluidas.
 
@@ -275,6 +275,11 @@ con 2, `codigo_porcentaje_iva` y `datos_adicionales`.
 `Producto` permite calcular el **precio unitario** desde `precio_costo` y
 `porcentaje_ganancia` (costo × (1 + % / 100)); `precio_con_ganancia` y
 `ganancia_unitaria` devuelven el resultado sin impuestos.
+
+El **código principal** se genera automáticamente si se deja vacío: los bienes
+usan la serie `P-001`, `P-002`… y los servicios `S-001`, `S-002`…
+(`Producto.siguiente_codigo_principal(tipo)`). Un código escrito a mano se
+respeta.
 
 `Producto` se clasifica con **`tipo`**: `TipoProducto.PRODUCTO` (un bien) o
 `TipoProducto.SERVICIO`. Es una clasificación de la tienda —el SRI no la distingue

@@ -323,8 +323,11 @@ class Producto(models.Model):
         ),
     )
     codigo_principal = models.CharField(
-        "código principal", max_length=25, unique=True,
-        help_text="Su código interno del producto o servicio (máximo 25 caracteres).",
+        "código principal", max_length=25, unique=True, blank=True,
+        help_text=(
+            "Código interno del producto o servicio. Si se deja vacío se genera "
+            "automáticamente: P-001, P-002… para bienes y S-001, S-002… para servicios."
+        ),
     )
     codigo_auxiliar = models.CharField(
         "código auxiliar", max_length=25, blank=True,
@@ -385,6 +388,27 @@ class Producto(models.Model):
 
     def __str__(self) -> str:
         return f"{self.codigo_principal} — {self.descripcion}"
+
+    # --------------------------------------------------------- código automático
+
+    @classmethod
+    def siguiente_codigo_principal(cls, tipo: Any = None) -> str:
+        """El siguiente código de la serie: P-001 para bienes y S-001 para servicios.
+
+        Busca el mayor número ya usado en la serie de ese tipo, sin importar si
+        los códigos anteriores se escribieron a mano. Los códigos personalizados
+        que no siguen la serie (por ejemplo ``CAJA-12``) no cuentan.
+        """
+        prefijo = "S" if str(tipo or "") == TipoProducto.SERVICIO.value else "P"
+        patron = f"{prefijo}-"
+        mayor = 0
+        for codigo in cls.objects.filter(codigo_principal__startswith=patron).values_list(
+            "codigo_principal", flat=True
+        ):
+            resto = str(codigo)[len(patron):]
+            if resto.isdigit():
+                mayor = max(mayor, int(resto))
+        return f"{prefijo}-{mayor + 1:03d}"
 
     # --------------------------------------------------------- clasificación
 
@@ -450,6 +474,11 @@ class Producto(models.Model):
             raise ValidationError({"datos_adicionales": error.messages}) from error
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # El código se genera si no lo dieron: serie P- para bienes y S- para servicios.
+        if not (self.codigo_principal or "").strip():
+            self.codigo_principal = self.siguiente_codigo_principal(self.tipo)
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"codigo_principal"}
         # El precio de venta se calcula cuando hay costo y porcentaje de ganancia.
         if self.precio_con_ganancia is not None:
             self.precio_unitario = self.precio_con_ganancia

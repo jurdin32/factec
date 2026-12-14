@@ -2415,6 +2415,32 @@ def test_el_precio_unitario_se_calcula_con_el_costo_y_la_ganancia(documentos):
     assert producto.precio_unitario == Decimal("12.00")
 
 
+def test_el_codigo_principal_se_genera_solo_si_falta(documentos):
+    """Bienes con P-001 y servicios con S-001, cada serie por su lado."""
+    from factec.django.documentos import Producto, TipoProducto
+
+    bien_1 = Producto.objects.create(tipo=TipoProducto.PRODUCTO, descripcion="Bien 1")
+    bien_2 = Producto.objects.create(tipo=TipoProducto.PRODUCTO, descripcion="Bien 2")
+    servicio_1 = Producto.objects.create(tipo=TipoProducto.SERVICIO, descripcion="Servicio 1")
+
+    assert bien_1.codigo_principal == "P-001"
+    assert bien_2.codigo_principal == "P-002"
+    assert servicio_1.codigo_principal == "S-001"
+
+    Producto.objects.create(
+        tipo=TipoProducto.PRODUCTO, codigo_principal="P-005", descripcion="Manual"
+    )
+    bien_3 = Producto.objects.create(tipo=TipoProducto.PRODUCTO, descripcion="Bien 3")
+    servicio_2 = Producto.objects.create(tipo=TipoProducto.SERVICIO, descripcion="Servicio 2")
+    manual = Producto.objects.create(
+        tipo=TipoProducto.PRODUCTO, codigo_principal="CAJA-12", descripcion="Con código"
+    )
+
+    assert bien_3.codigo_principal == "P-006"
+    assert servicio_2.codigo_principal == "S-002"
+    assert manual.codigo_principal == "CAJA-12"
+
+
 def test_el_porcentaje_de_ganancia_exige_el_costo(documentos):
     from django.core.exceptions import ValidationError
 
